@@ -48,7 +48,3 @@ python tools/extract_whu_roads.py C:\path\to\your.osm.pbf
 
 脚本会自动根据 `data/whuCampusData.js` 中的点位范围生成新的 `data/whuRoadNetwork.js`。
 
-## 发布建议
-
-这个目录已经整理成可直接作为 GitHub 仓库使用的前端项目结构。
-如果要发布到 GitHub Pages，默认入口文件就是 `index.html`。
