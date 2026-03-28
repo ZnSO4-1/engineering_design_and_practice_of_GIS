@@ -1,0 +1,13 @@
+﻿# OS / editor
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
+
+# Python
+__pycache__/
+*.pyc
+
+# Local exports / temp
+*.log
+*.tmp

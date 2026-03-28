@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+    <title>武汉大学校园地理信息系统</title>
+    <link href="Libs/ol5/ol.css" rel="stylesheet" type="text/css" />
+    <link href="Styles/style.css" rel="stylesheet" type="text/css" />
+    <script src="Libs/jquery-1.11.2.min.js" type="text/javascript"></script>
+    <script src="Libs/ol5/ol.js" type="text/javascript"></script>
+    <script src="Libs/echarts/echarts.common.min.js" type="text/javascript"></script>
+    <script src="data/whuCampusData.js" type="text/javascript"></script>
+    <script src="data/whuRoadNetwork.js" type="text/javascript"></script>
+    <script src="Scripts/campusApp.js" type="text/javascript"></script>
+</head>
+<body onload="initCampusApp()">
+    <div class="app-shell">
+        <aside class="sidebar">
+            <div class="hero-card">
+                <div class="hero-kicker">Campus WebGIS</div>
+                <h1>武汉大学校园地理信息系统</h1>
+                <p>当前版本同时支持真实点位维护、设施分类查询和基于真实路网的最近设施推荐。新增或修改点位后会立即参与地图展示与道路距离计算。</p>
+                <div class="hero-metrics">
+                    <div class="metric-card"><span class="metric-label">真实点位</span><strong id="metric-total">0</strong></div>
+                    <div class="metric-card"><span class="metric-label">功能分类</span><strong id="metric-categories">0</strong></div>
+                    <div class="metric-card"><span class="metric-label">覆盖学部</span><strong id="metric-routes">0</strong></div>
+                </div>
+                <div class="helper-text helper-text-hero" id="road-network-summary">正在加载武汉大学附近真实路网数据。</div>
+            </div>
+
+            <section class="panel-card">
+                <div class="panel-title">点位编辑</div>
+                <div class="helper-text">点击地图可自动填入经纬度。点击下方设施列表中的已有点，可继续修改并保存。</div>
+                <label class="field-label" for="editor-name">点位名称</label>
+                <input id="editor-name" class="search-input" type="text" placeholder="例如：主教学楼、信息学部一食堂" />
+                <label class="field-label" for="editor-category">点位类别</label>
+                <select id="editor-category" class="field-select"></select>
+                <label class="field-label" for="editor-campus">所属学部</label>
+                <input id="editor-campus" class="search-input" type="text" placeholder="例如：文理学部、信息学部、工学部" />
+                <div class="coord-grid">
+                    <div>
+                        <label class="field-label" for="editor-lon">经度</label>
+                        <input id="editor-lon" class="search-input" type="text" placeholder="点击地图自动填入" />
+                    </div>
+                    <div>
+                        <label class="field-label" for="editor-lat">纬度</label>
+                        <input id="editor-lat" class="search-input" type="text" placeholder="点击地图自动填入" />
+                    </div>
+                </div>
+                <div class="route-actions">
+                    <button class="primary-btn" type="button" onclick="savePoiFromEditor()">保存点位</button>
+                    <button class="ghost-btn" type="button" onclick="resetPoiEditor()">新建</button>
+                </div>
+                <div class="route-actions">
+                    <button class="ghost-btn" type="button" onclick="deleteSelectedPoi()">删除当前点</button>
+                    <button class="ghost-btn" type="button" onclick="exportPoiData()">导出点位</button>
+                </div>
+                <div class="route-summary route-summary-compact" id="editor-status">当前为新建模式。点击地图选择位置后保存。</div>
+            </section>
+
+            <section class="panel-card">
+                <div class="panel-title">校园设施分类查询</div>
+                <input id="search-input" class="search-input" type="text" placeholder="输入设施名称，例如：珞珈门、总图书馆、工学部分馆" />
+                <div class="category-grid" id="category-grid"></div>
+                <div class="helper-text">支持按设施类别和名称进行筛选，地图、详情面板与列表联动显示。</div>
+            </section>
+
+            <section class="panel-card">
+                <div class="panel-title">最近设施推荐</div>
+                <label class="field-label" for="start-point">当前起点</label>
+                <select id="start-point" class="field-select"></select>
+                <label class="field-label" for="target-category">目标设施类别</label>
+                <select id="target-category" class="field-select"></select>
+                <div class="route-actions">
+                    <button class="primary-btn" type="button" onclick="recommendNearestFacility()">开始推荐</button>
+                    <button class="ghost-btn" type="button" onclick="clearRecommendation()">清除结果</button>
+                </div>
+                <div class="route-summary" id="route-summary">选择一个起点和目标设施类别，系统将基于真实路网计算最近设施。</div>
+            </section>
+
+            <section class="panel-card chart-card">
+                <div class="panel-title">设施分类统计</div>
+                <div id="stats-chart"></div>
+            </section>
+        </aside>
+
+        <main class="map-stage">
+            <div class="map-toolbar">
+                <button type="button" class="toolbar-btn active" onclick="switchTheme('default', this)">标准视图</button>
+                <button type="button" class="toolbar-btn" onclick="switchTheme('contrast', this)">高对比视图</button>
+                <button type="button" class="toolbar-btn" onclick="switchTheme('night', this)">夜间视图</button>
+                <button type="button" class="toolbar-btn" onclick="resetCampusView()">重置视图</button>
+            </div>
+
+            <div id="map"></div>
+
+            <div id="popup" class="ol-popup">
+                <a href="#" id="popup-closer" class="ol-popup-closer"></a>
+                <div id="popup-content"></div>
+            </div>
+
+            <div class="legend-card">
+                <div class="panel-title">图例</div>
+                <div id="legend-items"></div>
+            </div>
+
+            <div class="detail-card" id="detail-card">
+                <div class="panel-title">设施详情</div>
+                <div id="detail-body">点击地图中的设施点或左下角列表项，这里会显示详细信息。</div>
+            </div>
+
+            <div class="list-card">
+                <div class="list-header">
+                    <div class="panel-title">校园设施列表</div>
+                    <span id="list-count">0 items</span>
+                </div>
+                <div id="poi-list" class="poi-list"></div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>
